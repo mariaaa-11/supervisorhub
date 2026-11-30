@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Supervisor Performance Hub | J&T</title>
+  <link rel="stylesheet" href="sph.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.min.js"></script>
+</head>
+<body>
+
+  <header class="header">
+    <div class="header-inner header-centered">
+      <img src="jt-logo.gif" alt="J&T" class="logo-gif"
+           onerror="this.style.display='none'; var f=this.nextElementSibling; if(f) f.style.display='flex';">
+      <div class="logo logo-fallback" style="display:none;">J&T</div>
+      <h1>Supervisor Performance Hub</h1>
+    </div>
+  </header>
+
+  <!-- Hub side panel (hamburger) -->
+  <button type="button" class="hub-menu-btn" id="btnHubMenu" title="Open hubs" aria-label="Open hubs">
+    <span></span><span></span><span></span>
+  </button>
+  <div class="hub-backdrop" id="hubBackdrop"></div>
+  <aside class="hub-side-panel" id="hubSidePanel" aria-hidden="true">
+    <div class="hub-panel-header">
+      <strong>Hubs</strong>
+      <button type="button" class="hub-panel-close" id="btnHubClose" title="Close">×</button>
+    </div>
+    <div class="hub-panel-body">
+      <button type="button" class="hub-nav-btn" data-hub-url="https://mainline-analyzer.vercel.app/" data-hub-name="MainHub">
+        <span class="hub-nav-icon">🏴‍☠️</span>
+        <span class="hub-nav-text">
+          <span class="hub-nav-title">MainHub</span>
+          <span class="hub-nav-sub">Mainline analyzers</span>
+        </span>
+      </button>
+      <button type="button" class="hub-nav-btn" data-hub-url="https://branch-hub-eta.vercel.app/" data-hub-name="BranchHub">
+        <span class="hub-nav-icon">🌿</span>
+        <span class="hub-nav-text">
+          <span class="hub-nav-title">BranchHub</span>
+          <span class="hub-nav-sub">Branchline analyzers</span>
+        </span>
+      </button>
+      <button type="button" class="hub-nav-btn" data-hub-url="https://jeyentipenalty.vercel.app/" data-hub-name="PenaltyAnalyzer">
+        <span class="hub-nav-icon">💰</span>
+        <span class="hub-nav-text">
+          <span class="hub-nav-title">Penalty Analyzer</span>
+          <span class="hub-nav-sub">SLU penalties & rates</span>
+        </span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="sph-tabs-wrap">
+    <nav class="sph-tabs" role="tablist">
+      <button type="button" class="sph-tab active" data-module="overall" role="tab" aria-selected="true">
+        <span class="sph-tab-ico">📊</span> Overall KPI
+        <span class="sph-tab-status" data-status="overall">No data</span>
+      </button>
+      <button type="button" class="sph-tab" data-module="mtt" role="tab" aria-selected="false">
+        <span class="sph-tab-ico">🛣️</span> Mainline Travel Time
+        <span class="sph-tab-status" data-status="mtt">No data</span>
+      </button>
+      <button type="button" class="sph-tab" data-module="blt" role="tab" aria-selected="false">
+        <span class="sph-tab-ico">🚚</span> Branchline Travel Time
+        <span class="sph-tab-status" data-status="blt">No data</span>
+      </button>
+      <button type="button" class="sph-tab" data-module="bau" role="tab" aria-selected="false">
+        <span class="sph-tab-ico">📱</span> App Usage
+        <span class="sph-tab-status" data-status="bau">No data</span>
+      </button>
+      <button type="button" class="sph-tab" data-module="bdr" role="tab" aria-selected="false">
+        <span class="sph-tab-ico">🚪</span> Departure Rate
+        <span class="sph-tab-status" data-status="bdr">No data</span>
+      </button>
+      <button type="button" class="sph-tab" data-module="wfd" role="tab" aria-selected="false">
+        <span class="sph-tab-ico">⏱️</span> Waiting for Departure
+        <span class="sph-tab-status" data-status="wfd">No data</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="loading" class="loading hidden">
+    <div class="spinner"></div>
+    <div id="loadingMsg">Reading Excel…</div>
+  </div>
+
+  <main class="container">
+    <div class="sph-upload-shell" id="sphUploadShell">
+      <button type="button" class="sph-upload-toggle" id="sphUploadToggle" aria-expanded="true" title="Show / hide upload">
+        <span class="sph-upload-toggle-label">Upload files</span>
+        <span class="sph-upload-toggle-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div class="sph-upload-body" id="sphUploadBody">
+        <div class="upload-box sph-global-upload" id="dropZone-global">
+          <img src="upload-file.gif" alt="" class="upload-gif"
+               onerror="this.style.display='none'">
+          <strong>Drop Excel files here</strong>
+          <p>or click to browse</p>
+          <input type="file" id="fileInput-global" accept=".xlsx,.xls,.csv" multiple>
+        </div>
+        <div id="globalUploadStatus" class="date-info sph-upload-status"></div>
+      </div>
+    </div>
+
+    <!-- OVERALL -->
+    <section class="sph-panel active" data-module="overall">
+      <div class="card">
+        <div class="tr-head-row">
+          <div>
+            <h2><span class="icon">📊</span> Fleet SPV Overall KPI</h2>
+          </div>
+          <span class="sup-period-badge" id="overallPeriodBadge">All dates</span>
+        </div>
+        <div class="pe-toolbar" style="margin-top:10px;">
+          <div>
+            <label class="pe-label" for="overallPeriodMode">Period</label>
+            <select id="overallPeriodMode">
+              <option value="all">All dates</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+            </select>
+          </div>
+          <div id="overallPeriodWeekWrap" class="hidden">
+            <label class="pe-label" for="overallPeriodWeek">Week</label>
+            <select id="overallPeriodWeek"></select>
+          </div>
+          <div id="overallPeriodMonthWrap" class="hidden">
+            <label class="pe-label" for="overallPeriodMonth">Month</label>
+            <select id="overallPeriodMonth"></select>
+          </div>
+          <button type="button" class="wm-export-btn" id="overallSupExport">Export Excel</button>
+        </div>
+        <div id="overallView" style="margin-top:14px;"></div>
+      </div>
+    </section>
+
+    <!-- MAINLINE -->
+    <section class="sph-panel" data-module="mtt">
+      <div class="card">
+        <div class="tr-head-row">
+          <div>
+            <h2><span class="icon">🛣️</span> Mainline Travel Time</h2>
+          </div>
+          <span class="sup-period-badge" id="supPeriodBadge">All dates</span>
+        </div>
+        <div class="pe-toolbar" style="margin-top:10px;">
+          <div class="pe-subtabs">
+            <button type="button" class="mtt-sup-subtab pe-subtab active" data-sup-sheet="overview">Overview</button>
+            <button type="button" class="mtt-sup-subtab pe-subtab" data-sup-sheet="overall">Overall</button>
+            <button type="button" class="mtt-sup-subtab pe-subtab" data-sup-sheet="luzon">Luzon</button>
+            <button type="button" class="mtt-sup-subtab pe-subtab" data-sup-sheet="vismin">VisMin</button>
+          </div>
+          <div>
+            <label class="pe-label" for="supPeriodMode">Period</label>
+            <select id="supPeriodMode">
+              <option value="all">All dates</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+            </select>
+          </div>
+          <div id="supPeriodWeekWrap" class="hidden">
+            <label class="pe-label" for="supPeriodWeek">Week</label>
+            <select id="supPeriodWeek"></select>
+          </div>
+          <div id="supPeriodMonthWrap" class="hidden">
+            <label class="pe-label" for="supPeriodMonth">Month</label>
+            <select id="supPeriodMonth"></select>
+          </div>
+          <button type="button" class="wm-export-btn" id="mttSupExport">Export CSV</button>
+        </div>
+        <div id="mttSupView" style="margin-top:14px;"></div>
+      </div>
+    </section>
+
+    <!-- BRANCHLINE TRAVEL -->
+    <section class="sph-panel" data-module="blt">
+      <div class="card">
+        <div class="tr-head-row">
+          <div>
+            <h2><span class="icon">🚚</span> Branchline Travel Time</h2>
+          </div>
+          <span class="sup-period-badge" id="bltSupPeriodBadge">All dates</span>
+        </div>
+        <div class="pe-toolbar" style="margin-top:10px;">
+          <div class="pe-subtabs">
+            <button type="button" class="blt-sup-subtab pe-subtab active" data-blt-sup-sheet="overview">Overview</button>
+            <button type="button" class="blt-sup-subtab pe-subtab" data-blt-sup-sheet="supHub">Supervisor</button>
+            <button type="button" class="blt-sup-subtab pe-subtab" data-blt-sup-sheet="bulk">Bulk</button>
+            <button type="button" class="blt-sup-subtab pe-subtab" data-blt-sup-sheet="collection">Collection</button>
+          </div>
+          <div>
+            <label class="pe-label" for="bltSupPeriodMode">Period</label>
+            <select id="bltSupPeriodMode">
+              <option value="all">All dates</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+            </select>
+          </div>
+          <div id="bltSupPeriodWeekWrap" class="hidden">
+            <label class="pe-label" for="bltSupPeriodWeek">Week</label>
+            <select id="bltSupPeriodWeek"></select>
+          </div>
+          <div id="bltSupPeriodMonthWrap" class="hidden">
+            <label class="pe-label" for="bltSupPeriodMonth">Month</label>
+            <select id="bltSupPeriodMonth"></select>
+          </div>
+          <button type="button" class="wm-export-btn" id="bltSupExport">Export CSV</button>
+        </div>
+        <div id="bltSupView" style="margin-top:14px;"></div>
+      </div>
+    </section>
+
+    <!-- APP USAGE -->
+    <section class="sph-panel" data-module="bau">
+      <div class="card">
+        <div class="tr-head-row">
+          <div>
+            <h2><span class="icon">📱</span> App Usage</h2>
+          </div>
+          <span class="sup-period-badge" id="bauSupPeriodBadge">All dates</span>
+        </div>
+        <div class="pe-toolbar" style="margin-top:10px;">
+          <div class="pe-subtabs">
+            <button type="button" class="bau-sup-subtab pe-subtab active" data-bau-sup-sheet="overview">Overview</button>
+            <button type="button" class="bau-sup-subtab pe-subtab" data-bau-sup-sheet="supHub">Supervisor</button>
+            <button type="button" class="bau-sup-subtab pe-subtab" data-bau-sup-sheet="bulk">Bulk</button>
+            <button type="button" class="bau-sup-subtab pe-subtab" data-bau-sup-sheet="collection">Collection</button>
+          </div>
+          <div>
+            <label class="pe-label" for="bauSupPeriodMode">Period</label>
+            <select id="bauSupPeriodMode">
+              <option value="all">All dates</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+            </select>
+          </div>
+          <div id="bauSupPeriodWeekWrap" class="hidden">
+            <label class="pe-label" for="bauSupPeriodWeek">Week</label>
+            <select id="bauSupPeriodWeek"></select>
+          </div>
+          <div id="bauSupPeriodMonthWrap" class="hidden">
+            <label class="pe-label" for="bauSupPeriodMonth">Month</label>
+            <select id="bauSupPeriodMonth"></select>
+          </div>
+          <button type="button" class="wm-export-btn" id="bauSupExport">Export CSV</button>
+        </div>
+        <div id="bauSupView" style="margin-top:14px;"></div>
+      </div>
+    </section>
+
+    <!-- DEPARTURE -->
+    <section class="sph-panel" data-module="bdr">
+      <div class="card">
+        <div class="tr-head-row">
+          <div>
+            <h2><span class="icon">🚪</span> Departure Rate</h2>
+          </div>
+          <span class="sup-period-badge" id="bdrSupPeriodBadge">All dates</span>
+        </div>
+        <div class="pe-toolbar" style="margin-top:10px;">
+          <div class="pe-subtabs">
+            <button type="button" class="bdr-sup-subtab pe-subtab active" data-bdr-sup-sheet="overview">Overview</button>
+            <button type="button" class="bdr-sup-subtab pe-subtab" data-bdr-sup-sheet="supHub">Supervisor</button>
+            <button type="button" class="bdr-sup-subtab pe-subtab" data-bdr-sup-sheet="bulk">Bulk</button>
+            <button type="button" class="bdr-sup-subtab pe-subtab" data-bdr-sup-sheet="collection">Collection</button>
+          </div>
+          <div>
+            <label class="pe-label" for="bdrSupPeriodMode">Period</label>
+            <select id="bdrSupPeriodMode">
+              <option value="all">All dates</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+            </select>
+          </div>
+          <div id="bdrSupPeriodWeekWrap" class="hidden">
+            <label class="pe-label" for="bdrSupPeriodWeek">Week</label>
+            <select id="bdrSupPeriodWeek"></select>
+          </div>
+          <div id="bdrSupPeriodMonthWrap" class="hidden">
+            <label class="pe-label" for="bdrSupPeriodMonth">Month</label>
+            <select id="bdrSupPeriodMonth"></select>
+          </div>
+          <button type="button" class="wm-export-btn" id="bdrSupExport">Export CSV</button>
+        </div>
+        <div id="bdrSupView" style="margin-top:14px;"></div>
+      </div>
+    </section>
+
+    <!-- WAITING FOR DEPARTURE -->
+    <section class="sph-panel" data-module="wfd">
+      <div class="card">
+        <div class="tr-head-row">
+          <div>
+            <h2><span class="icon">⏱️</span> Waiting for Departure</h2>
+          </div>
+          <span class="sup-period-badge" id="wfdSupPeriodBadge">All dates</span>
+        </div>
+        <div class="pe-toolbar" style="margin-top:10px;">
+          <div class="pe-subtabs">
+            <button type="button" class="wfd-sup-subtab pe-subtab active" data-wfd-sup-sheet="overview">Overview</button>
+            <button type="button" class="wfd-sup-subtab pe-subtab" data-wfd-sup-sheet="supHub">By Supervisor</button>
+            <button type="button" class="wfd-sup-subtab pe-subtab" data-wfd-sup-sheet="byDc">By DC</button>
+          </div>
+          <div>
+            <label class="pe-label" for="wfdSupPeriodMode">Period</label>
+            <select id="wfdSupPeriodMode">
+              <option value="all">All dates</option>
+              <option value="week">Week</option>
+              <option value="month">Month</option>
+            </select>
+          </div>
+          <div id="wfdSupPeriodWeekWrap" class="hidden">
+            <label class="pe-label" for="wfdSupPeriodWeek">Week</label>
+            <select id="wfdSupPeriodWeek"></select>
+          </div>
+          <div id="wfdSupPeriodMonthWrap" class="hidden">
+            <label class="pe-label" for="wfdSupPeriodMonth">Month</label>
+            <select id="wfdSupPeriodMonth"></select>
+          </div>
+          <button type="button" class="wm-export-btn" id="wfdSupExport">Export CSV</button>
+        </div>
+        <div id="wfdSupView" style="margin-top:14px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="mrTableExpandOverlay" class="mr-expand-overlay hidden" aria-hidden="true">
+    <div class="mr-expand-panel" role="dialog" aria-modal="true">
+      <div class="mr-expand-bar">
+        <strong id="mrTableExpandTitle">Expanded table</strong>
+        <button type="button" class="mr-expand-close" id="mrTableExpandClose" title="Close (Esc)">✕</button>
+      </div>
+      <div id="mrTableExpandBody" class="mr-expand-scroll"></div>
+    </div>
+  </div>
+
+  <footer class="app-watermark">
+    ©2026 Vince Adesa · Supervisor Performance Hub
+  </footer>
+
+  <script src="sphMainline.js"></script>
+  <script src="sphAppUsage.js"></script>
+  <script src="sphBranchline.js"></script>
+  <script src="sphWaiting.js"></script>
+  <script src="sphOverall.js"></script>
+  <script src="sphApp.js"></script>
+  <script>
+  (function () {
+    var btn = document.getElementById('btnHubMenu');
+    var panel = document.getElementById('hubSidePanel');
+    var backdrop = document.getElementById('hubBackdrop');
+    var closeBtn = document.getElementById('btnHubClose');
+    if (!btn || !panel) return;
+    function openPanel() {
+      panel.classList.add('open');
+      if (backdrop) backdrop.classList.add('show');
+      btn.classList.add('open');
+      panel.setAttribute('aria-hidden', 'false');
+    }
+    function closePanel() {
+      panel.classList.remove('open');
+      if (backdrop) backdrop.classList.remove('show');
+      btn.classList.remove('open');
+      panel.setAttribute('aria-hidden', 'true');
+    }
+    function togglePanel() {
+      if (panel.classList.contains('open')) closePanel();
+      else openPanel();
+    }
+    btn.addEventListener('click', function (e) { e.preventDefault(); togglePanel(); });
+    if (closeBtn) closeBtn.addEventListener('click', closePanel);
+    if (backdrop) backdrop.addEventListener('click', closePanel);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && panel.classList.contains('open')) closePanel();
+    });
+    panel.querySelectorAll('.hub-nav-btn').forEach(function (nav) {
+      nav.addEventListener('click', function () {
+        var url = nav.getAttribute('data-hub-url');
+        if (!url) return;
+        closePanel();
+        var sep = url.indexOf('?') >= 0 ? '&' : '?';
+        window.location.href = url + sep + 'from=sph&tx=1';
+      });
+    });
+  })();
+  </script>
+</body>
+</html>
