@@ -17,13 +17,13 @@ const SphMainline = (() => {
   };
 
   const SUPERVISOR_MAP = {
-    '490': { 'Own': ['Trinos Marvin'], 'Third party': ['Cañon Christopher John', 'Bongosia Katrina'] },
+    '490': { 'Own': ['Marvin Trinos'], 'Third party': ['Christopher John Cañon', 'Katrina Bongosia'] },
     '492': { 'Own': ['Hajan Haber'], 'Third party': ['Hajan Haber'] },
-    '430': { 'Own': ['Lizardo Dennis'], 'Third party': ['Lizardo Dennis'] },
-    '460': { 'Own': ['Caranguian Julius'], 'Third party': ['Caranguian Julius'] },
-    '9071': { 'Own': ['Reanzares Eddrian'], 'Third party': ['Reanzares Eddrian'] },
-    '907': { 'Own': ['Reanzares Eddrian'], 'Third party': ['Reanzares Eddrian'] },
-    '470': { 'Own': ['Tagsa Jeffrey'], 'Third party': ['Tagsa Jeffrey'] }
+    '430': { 'Own': ['Dennis Lizardo'], 'Third party': ['Dennis Lizardo'] },
+    '460': { 'Own': ['Julius Caranguian'], 'Third party': ['Julius Caranguian'] },
+    '9071': { 'Own': ['Eddrian Reanzares'], 'Third party': ['Eddrian Reanzares'] },
+    '907': { 'Own': ['Eddrian Reanzares'], 'Third party': ['Eddrian Reanzares'] },
+    '470': { 'Own': ['Jeffrey Tagsa'], 'Third party': ['Jeffrey Tagsa'] }
   };
 
   let storedRows = [];
@@ -369,7 +369,7 @@ const SphMainline = (() => {
   function renderOverview() {
     if (!pack) {
       return '<div class="sup-empty-state"><div class="sup-empty-ico">👤</div>' +
-        '<div class="sup-empty-title">No supervisor data</div><p>Upload a Mainline DATA workbook.</p></div>';
+        '<div class="sup-empty-title">No supervisor data</div></div>';
     }
     let h = '<div class="sup-overview-grid">';
     SHEET_DEFS.forEach(function (def) {
@@ -397,7 +397,7 @@ const SphMainline = (() => {
   }
 
   function tableBySupervisor(list, target) {
-    if (!list || !list.length) return '<p class="section-note">No supervisor rows.</p>';
+    if (!list || !list.length) return '<div class="sup-empty-state"><div class="sup-empty-title">No supervisor rows</div></div>';
     let h = '<div class="sup-table-block"><h4 class="sup-section-title">By Supervisor In-charge</h4>';
     h += '<div class="sup-table-wrap"><table class="sup-grid"><thead><tr>';
     h += '<th>Supervisor</th><th>Total</th><th>Followed</th><th>Not followed</th><th>Target</th><th>Rate</th></tr></thead><tbody>';
@@ -412,7 +412,7 @@ const SphMainline = (() => {
     return h + '</tbody></table></div></div>';
   }
   function tableByDc(list, target) {
-    if (!list || !list.length) return '<p class="section-note">No DC rows.</p>';
+    if (!list || !list.length) return '<div class="sup-empty-state"><div class="sup-empty-title">No DC rows</div></div>';
     let h = '<div class="sup-table-block"><h4 class="sup-section-title">By DC Intended</h4>';
     h += '<div class="sup-table-wrap"><table class="sup-grid"><thead><tr>';
     h += '<th>DC Name</th><th>Supervisor</th><th>Total</th><th>Followed</th><th>Not followed</th><th>Target</th><th>Rate</th></tr></thead><tbody>';
@@ -431,7 +431,7 @@ const SphMainline = (() => {
 
   function renderSheet(id) {
     const s = sheetView(id);
-    if (!s) return '<p class="section-note">No data for this sheet.</p>';
+    if (!s) return '<div class="sup-empty-state"><div class="sup-empty-title">No data</div></div>';
     const o = s.overall || {};
     const hit = o.rate != null && o.rate >= s.target;
     let h = '<div class="sup-showing">Showing: <strong>' + periodLabel() + '</strong> · ' + (o.total || 0).toLocaleString() + ' trips</div>';
