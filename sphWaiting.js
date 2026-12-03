@@ -584,10 +584,11 @@ const SphWaiting = (() => {
 
   function getSupervisorRates() {
     if (!pack) pack = buildPack();
-    if (!pack || !pack.sheets.supHub) return {};
+    if (!pack || !pack.sheets || !pack.sheets.supHub) return {};
     const out = {};
     (pack.sheets.supHub.bySupervisor || []).forEach(function (r) {
-      if (r.supervisor && r.rate != null) out[r.supervisor] = r.rate;
+      const name = canonName(r.supervisor || '');
+      if (name && r.rate != null) out[name] = r.rate;
     });
     return out;
   }
