@@ -11,73 +11,116 @@
      Marvin Trinos: MTT 60% + Fuel 40% + Exec 10% + Att 10%
    ========================================================================== */
 const SphOverall = (() => {
-  const RATE_SCORE = function (achieve, target) {
+  // DC SPV score: MIN(100, ROUND(100 - (target - achieve) * mult, 0))
+  // mult 500 = −5 pts per 1%; mult 1000 = −10 pts per 1% (used for some WFD / MTT cells)
+  const RATE_SCORE = function (achieve, target, mult) {
     if (achieve == null || target == null || isNaN(achieve) || isNaN(target)) return null;
-    return Math.min(100, Math.round(100 - (target - achieve) * 500));
+    const m = mult != null ? mult : 500;
+    return Math.min(100, Math.round(100 - (target - achieve) * m));
   };
 
-  // Name aliases: KPI sheet names ↔ analyzer supervisor names
-  const NAME_ALIASES = {
+  // 3PL: above-target can gain (Excel uses 100+((ach-tgt)*1000) capped)
+  const RATE_SCORE_3PL = function (achieve, target) {
+    if (achieve == null || target == null || isNaN(achieve) || isNaN(target)) return null;
+    if (achieve >= target) return Math.min(100, Math.round(100 + (achieve - target) * 1000));
+    return Math.min(100, Math.round(100 - (target - achieve) * 1000));
+  };
+
+  // Normalize supervisor names for matching across modules / sheets
+  const NAME_CANON = {
     'haber hajan': 'Hajan Haber',
     'hajan haber': 'Hajan Haber',
     'caranguian julius': 'Julius Caranguian',
     'julius caranguian': 'Julius Caranguian',
-    'dennis lizardo': 'Dennis Lizardo',
     'lizardo dennis': 'Dennis Lizardo',
-    'eddrian reanzares': 'Eddrian Reanzares',
+    'dennis lizardo': 'Dennis Lizardo',
     'reanzares eddrian': 'Eddrian Reanzares',
-    'carlos victor hernandez': 'Carlos Victor Hernandez',
-    'hernandez carlos victor': 'Carlos Victor Hernandez',
-    'jeffrey tagsa': 'Jeffrey Tagsa',
+    'eddrian reanzares': 'Eddrian Reanzares',
     'tagsa jeffrey': 'Jeffrey Tagsa',
-    'joyce serraon': 'Joyce Serraon',
-    'serraon joyce': 'Joyce Serraon',
-    'marvin trinos': 'Marvin Trinos',
+    'jeffrey tagsa': 'Jeffrey Tagsa',
     'trinos marvin': 'Marvin Trinos',
-    'katrina bongosia': 'Katrina Bongosia',
-    'bongosia katrina': 'Katrina Bongosia',
+    'marvin trinos': 'Marvin Trinos',
+    'cañon christopher john': 'Christopher John Cañon',
+    'canon christopher john': 'Christopher John Cañon',
     'christopher john cañon': 'Christopher John Cañon',
     'christopher john canon': 'Christopher John Cañon',
-    'cañon christopher john': 'Christopher John Cañon',
-    'canon christopher john': 'Christopher John Cañon'
+    'bongosia katrina': 'Katrina Bongosia',
+    'katrina bongosia': 'Katrina Bongosia',
+    'serraon joyce': 'Joyce Serraon',
+    'joyce serraon': 'Joyce Serraon',
+    'hernandez carlos victor': 'Carlos Victor Hernandez',
+    'carlos victor hernandez': 'Carlos Victor Hernandez'
   };
-
   function canonName(n) {
-    const k = String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    if (!k) return '';
-    if (NAME_ALIASES[k]) return NAME_ALIASES[k];
-    // title-case fallback
-    return String(n).trim().replace(/\s+/g, ' ');
+    if (n == null) return '';
+    const s = String(n).replace(/\s+/g, ' ').trim();
+    if (!s || s === 'Unassigned') return s || 'Unassigned';
+    const key = s.toLowerCase();
+    if (NAME_CANON[key]) return NAME_CANON[key];
+    return s;
   }
 
-  // Weight profiles from DAILY sheet
+  /*
+   * Weight profiles = DC SPV column F formulas (per supervisor).
+   * Standard (Julius, Dennis, Carlos, Eddrian, Jeffrey):
+   *   App20 + Dep10 + TT10 + MTT20 + WFD15 + Fuel25 + Exec20 − Acc*10
+   * Joyce: App20 + Dep15 + TT40 + Fuel25 + Exec20 − Acc*10
+   * Haber: App10 + Dep10 + TT10 + MTT10 + WFD15 + Fuel10 + Exec20 + Op40 − Acc*10
+   * Katrina / Christopher: MTT30 + WFD10 + 3PL10 + Exec20 + Op40 − Acc*10
+   * Marvin: MTT20 + WFD10 + Fuel20 + Exec20 + Op40 − Acc*10
+   */
   const PROFILES = {
     standard: {
-      label: 'Branchline + Mainline',
-      weights: { app: 0.20, dep: 0.20, travel: 0.20, mainline: 0.20, fuel: 0.30, exec: 0.10, att: 0.10 },
-      targets: { app: 0.99, dep: 0.97, travel: 0.98, mainline: 0.97 }
+      label: 'DC SPV standard',
+      weights: { app: 0.20, dep: 0.10, travel: 0.10, mainline: 0.20, wfd: 0.15, fuel: 0.25, exec: 0.20, op: 0, pl3: 0 },
+      targets: { app: 0.99, dep: 0.97, travel: 0.985, mainline: 0.97, wfd: 0.99, pl3: null },
+      mult: { app: 500, dep: 500, travel: 500, mainline: 500, wfd: 1000 }
+    },
+    julius: {
+      label: 'DC SPV · Cavite',
+      weights: { app: 0.20, dep: 0.10, travel: 0.10, mainline: 0.20, wfd: 0.15, fuel: 0.25, exec: 0.20, op: 0, pl3: 0 },
+      targets: { app: 0.99, dep: 0.97, travel: 0.985, mainline: 0.97, wfd: 0.98, pl3: null },
+      mult: { app: 500, dep: 500, travel: 500, mainline: 1000, wfd: 1000 }
     },
     joyce: {
-      label: 'Palawan (no mainline)',
-      weights: { app: 0.20, dep: 0.20, travel: 0.40, mainline: 0, fuel: 0.30, exec: 0.10, att: 0.10 },
-      targets: { app: 0.99, dep: 0.97, travel: 0.98, mainline: null }
+      label: 'DC SPV · Palawan',
+      weights: { app: 0.20, dep: 0.15, travel: 0.40, mainline: 0, wfd: 0, fuel: 0.25, exec: 0.20, op: 0, pl3: 0 },
+      targets: { app: 0.99, dep: 0.97, travel: 0.985, mainline: null, wfd: null, pl3: null },
+      mult: { app: 500, dep: 500, travel: 500 }
+    },
+    haber: {
+      label: 'DC SPV · Laguna + Op',
+      weights: { app: 0.10, dep: 0.10, travel: 0.10, mainline: 0.10, wfd: 0.15, fuel: 0.10, exec: 0.20, op: 0.40, pl3: 0 },
+      targets: { app: 0.99, dep: 0.97, travel: 0.985, mainline: 0.97, wfd: 0.99, pl3: null },
+      mult: { app: 500, dep: 500, travel: 500, mainline: 500, wfd: 1000 }
+    },
+    mainline3pl: {
+      label: 'DC SPV · Mainline 3PL',
+      weights: { app: 0, dep: 0, travel: 0, mainline: 0.30, wfd: 0.10, fuel: 0, exec: 0.20, op: 0.40, pl3: 0.10 },
+      targets: { app: null, dep: null, travel: null, mainline: 0.85, wfd: 0.98, pl3: 0.15 },
+      mult: { mainline: 500, wfd: 1000 }
     },
     marvin: {
-      label: 'Mainline focused',
-      weights: { app: 0, dep: 0, travel: 0, mainline: 0.60, fuel: 0.40, exec: 0.10, att: 0.10 },
-      targets: { app: null, dep: null, travel: null, mainline: 0.85 }
+      label: 'DC SPV · Mainline Own',
+      weights: { app: 0, dep: 0, travel: 0, mainline: 0.20, wfd: 0.10, fuel: 0.20, exec: 0.20, op: 0.40, pl3: 0 },
+      targets: { app: null, dep: null, travel: null, mainline: 0.85, wfd: 0.98, pl3: null },
+      mult: { mainline: 500, wfd: 1000 }
     }
   };
 
   function profileFor(name) {
     const c = canonName(name).toLowerCase();
     if (c.indexOf('joyce') >= 0) return PROFILES.joyce;
+    if (c.indexOf('haber') >= 0 || c.indexOf('hajan') >= 0) return PROFILES.haber;
     if (c.indexOf('marvin') >= 0 || c.indexOf('trinos') >= 0) return PROFILES.marvin;
+    if (c.indexOf('katrina') >= 0 || c.indexOf('bongosia') >= 0) return PROFILES.mainline3pl;
+    if (c.indexOf('cañon') >= 0 || c.indexOf('canon') >= 0 || c.indexOf('christopher') >= 0) return PROFILES.mainline3pl;
+    if (c.indexOf('julius') >= 0 || c.indexOf('caranguian') >= 0) return PROFILES.julius;
     return PROFILES.standard;
   }
 
   let kpiRows = [];       // from KPI workbook DAILY + fuel/attendance
-  let embeddedRates = {}; // supervisor → { app, dep, travel, mainline } from KPI paste tables
+  let embeddedRates = {}; // supervisor → { app, dep, travel, mainline, wfd } from KPI paste tables
   let periodLabelText = '';
   let sourceFile = '';
 
@@ -99,7 +142,7 @@ const SphOverall = (() => {
       if (a0.indexOf('departure') >= 0 && a0.indexOf('supervisor') >= 0) { mode = 'dep'; continue; }
       if (a0.indexOf('branchline') >= 0 && a0.indexOf('travel') >= 0) { mode = 'travel'; continue; }
       if (a0.indexOf('mainline') >= 0 && a0.indexOf('travel') >= 0) { mode = 'mainline'; continue; }
-      if (a0.indexOf('waiting for departure') >= 0) { mode = null; continue; }
+      if (a0.indexOf('waiting for departure') >= 0) { mode = 'wfd'; continue; }
       if (!mode) continue;
       // header row
       if (/supervisor/i.test(String(row[1] || '')) || String(row[0]) === '#') continue;
@@ -196,6 +239,40 @@ const SphOverall = (() => {
       }
     }
 
+
+    // DC SPV sheet: fuel score (Y), exec (Z), accident (AA), operation score (col 32 / AF)
+    (function parseDcSpv() {
+      const real = workbook.SheetNames.find(n => String(n).toUpperCase() === 'DC SPV');
+      if (!real) return;
+      const aoa = XLSX.utils.sheet_to_json(workbook.Sheets[real], { header: 1, defval: null, raw: true });
+      for (let i = 0; i < aoa.length; i++) {
+        const row = aoa[i] || [];
+        // name is typically col E (index 4)
+        const rawName = row[4];
+        if (!rawName || typeof rawName !== 'string') continue;
+        const cn = canonName(rawName);
+        if (!cn || cn.length < 3) continue;
+        let rec = byName.get(cn);
+        if (!rec) {
+          rec = { name: cn, fuelScore: null, execScore: null, opScore: null, attAchieve: null, attTarget: null, attScore: null, accident: 0, pl3Achieve: null, profile: profileFor(cn) };
+          byName.set(cn, rec);
+          kpiRows.push(rec);
+        }
+        // Fuel SCORE col Y = index 24; Exec Z = 25; Accident AA = 26; Op AF = 31
+        const fuel = row[24];
+        const exec = row[25];
+        const acc = row[26];
+        const op = row[31];
+        const pl3 = row[21]; // ACHIEVE 3PL
+        if (fuel != null && !isNaN(Number(fuel)) && typeof fuel !== 'string') rec.fuelScore = Number(fuel);
+        if (exec != null && !isNaN(Number(exec))) rec.execScore = Number(exec);
+        if (acc != null && !isNaN(Number(acc))) rec.accident = Number(acc);
+        if (op != null && !isNaN(Number(op))) rec.opScore = Number(op);
+        if (pl3 != null && !isNaN(Number(pl3))) rec.pl3Achieve = Number(pl3);
+      }
+      kpiRows = [...byName.values()];
+    })();
+
     return { supervisors: kpiRows.length, rates: Object.keys(embeddedRates).length };
   }
 
@@ -280,37 +357,45 @@ const SphOverall = (() => {
       const dep = r.dep != null ? r.dep : null;
       const travel = r.travel != null ? r.travel : null;
       const mainline = r.mainline != null ? r.mainline : null;
+      const wfd = r.wfd != null ? r.wfd : null;
+      const pl3 = r.pl3 != null ? r.pl3 : (kpi.pl3Achieve != null ? kpi.pl3Achieve : null);
+      const mult = prof.mult || {};
+      const tg = prof.targets || {};
 
       const scores = {
-        app: prof.weights.app ? RATE_SCORE(app, prof.targets.app) : null,
-        dep: prof.weights.dep ? RATE_SCORE(dep, prof.targets.dep) : null,
-        travel: prof.weights.travel ? RATE_SCORE(travel, prof.targets.travel) : null,
-        mainline: prof.weights.mainline ? RATE_SCORE(mainline, prof.targets.mainline) : null,
-        fuel: kpi.fuelScore,
-        exec: kpi.execScore,
+        app: (prof.weights.app && tg.app != null) ? RATE_SCORE(app, tg.app, mult.app) : null,
+        dep: (prof.weights.dep && tg.dep != null) ? RATE_SCORE(dep, tg.dep, mult.dep) : null,
+        travel: (prof.weights.travel && tg.travel != null) ? RATE_SCORE(travel, tg.travel, mult.travel) : null,
+        mainline: (prof.weights.mainline && tg.mainline != null) ? RATE_SCORE(mainline, tg.mainline, mult.mainline) : null,
+        wfd: (prof.weights.wfd && tg.wfd != null) ? RATE_SCORE(wfd, tg.wfd, mult.wfd || 1000) : null,
+        pl3: (prof.weights.pl3 && tg.pl3 != null) ? RATE_SCORE_3PL(pl3, tg.pl3) : null,
+        fuel: kpi.fuelScore != null ? kpi.fuelScore : null,
+        exec: kpi.execScore != null ? kpi.execScore : null,
+        op: kpi.opScore != null ? kpi.opScore : null,
         att: kpi.attScore != null ? kpi.attScore : (
           kpi.attAchieve != null && kpi.attTarget ? (kpi.attAchieve / kpi.attTarget) * 100 : null
         )
       };
 
+      // DC SPV col F: sum(score * weight) − accident*10  (weights may exceed 1.0)
       let overall = 0;
-      let weightSum = 0;
+      let used = 0;
       const w = prof.weights;
       [['app', w.app], ['dep', w.dep], ['travel', w.travel], ['mainline', w.mainline],
-       ['fuel', w.fuel], ['exec', w.exec], ['att', w.att]].forEach(function (pair) {
+       ['wfd', w.wfd], ['pl3', w.pl3], ['fuel', w.fuel], ['exec', w.exec], ['op', w.op]].forEach(function (pair) {
         const key = pair[0], wt = pair[1];
         if (!wt) return;
-        if (scores[key] == null) return;
+        if (scores[key] == null || isNaN(scores[key])) return;
         overall += scores[key] * wt;
-        weightSum += wt;
+        used += 1;
       });
       const accident = kpi.accident || 0;
       overall = overall - accident * 10;
 
       cards.push({
-        name, profile: prof.label, weights: w, targets: prof.targets,
-        achieve: { app, dep, travel, mainline },
-        scores, overall: weightSum ? overall : null,
+        name, profile: prof.label, weights: w, targets: tg,
+        achieve: { app, dep, travel, mainline, wfd, pl3 },
+        scores, overall: used ? overall : null,
         accident,
         attAchieve: kpi.attAchieve, attTarget: kpi.attTarget
       });
@@ -373,6 +458,11 @@ const SphOverall = (() => {
       if (c.weights.dep) line('Dep ' + Math.round(c.weights.dep * 100) + '%', c.achieve.dep, c.scores.dep, c.targets.dep);
       if (c.weights.travel) line('TT ' + Math.round(c.weights.travel * 100) + '%', c.achieve.travel, c.scores.travel, c.targets.travel);
       if (c.weights.mainline) line('MTT ' + Math.round(c.weights.mainline * 100) + '%', c.achieve.mainline, c.scores.mainline, c.targets.mainline);
+      if (c.weights.wfd) line('WFD ' + Math.round(c.weights.wfd * 100) + '%', c.achieve.wfd, c.scores.wfd, c.targets.wfd);
+      if (c.weights.pl3) line('3PL ' + Math.round(c.weights.pl3 * 100) + '%', c.achieve.pl3, c.scores.pl3, c.targets.pl3);
+      if (c.weights.op) {
+        h += '<div class="sup-ov-stat"><span class="k">Op ' + Math.round(c.weights.op * 100) + '%</span><span class="v">' + num(c.scores.op, 1) + '</span></div>';
+      }
       if (c.weights.fuel) {
         h += '<div class="sup-ov-stat"><span class="k">Fuel ' + Math.round(c.weights.fuel * 100) + '%</span><span class="v">' + num(c.scores.fuel, 1) + '</span></div>';
       }
@@ -387,7 +477,7 @@ const SphOverall = (() => {
     // Detail table
     h += '<div class="sup-table-block" style="margin-top:18px;"><h4 class="sup-section-title">Overall detail</h4>';
     h += '<div class="sup-table-wrap"><table class="sup-grid"><thead><tr>';
-    h += '<th>Supervisor</th><th>Profile</th><th>App</th><th>Dep</th><th>TT</th><th>MTT</th><th>Fuel</th><th>Att</th><th>Overall</th>';
+    h += '<th>Supervisor</th><th>Profile</th><th>App</th><th>Dep</th><th>TT</th><th>MTT</th><th>WFD</th><th>Fuel</th><th>Att</th><th>Overall</th>';
     h += '</tr></thead><tbody>';
     cards.forEach(function (c) {
       h += '<tr>';
@@ -397,6 +487,7 @@ const SphOverall = (() => {
       h += '<td>' + (c.achieve.dep != null ? pct(c.achieve.dep) : '—') + '</td>';
       h += '<td>' + (c.achieve.travel != null ? pct(c.achieve.travel) : '—') + '</td>';
       h += '<td>' + (c.achieve.mainline != null ? pct(c.achieve.mainline) : '—') + '</td>';
+      h += '<td>' + (c.achieve.wfd != null ? pct(c.achieve.wfd) : '—') + '</td>';
       h += '<td>' + num(c.scores.fuel, 1) + '</td>';
       h += '<td>' + num(c.scores.att, 1) + '</td>';
       const rc = c.overall == null ? 'mid' : (c.overall >= 90 ? 'ok' : (c.overall >= 70 ? 'mid' : 'bad'));
